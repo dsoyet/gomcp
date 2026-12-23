@@ -1,0 +1,11 @@
+version: '3'
+
+tasks:
+  default:
+    cmds:
+      - task: build
+
+  build:
+    cmds:
+      - go generate ./cmd/gomcp
+      - go build -trimpath -ldflags '-H windowsgui -s -w' -o dist/gomcp.exe ./cmd/gomcp

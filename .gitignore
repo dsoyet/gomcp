@@ -1,0 +1,10 @@
+/gomcp.exe
+/dist/
+/.task/
+/cmd/gomcp/*.syso
+/cmd/gomcp/assets/connected.ico
+
+*.yaml
+*.yml
+!/Taskfile.yml
+.gomcp-*
