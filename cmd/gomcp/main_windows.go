@@ -317,6 +317,20 @@ func (m *manager) deleteProfile() {
 }
 
 func main() {
+	startup := slices.Contains(os.Args[1:], "--startup")
+	instance, duplicate, err := acquireInstance()
+	if err != nil {
+		alert(nil, "Cannot initialize single-instance protection.")
+		return
+	}
+	if duplicate {
+		if !startup {
+			showExistingWindow()
+		}
+		return
+	}
+	defer releaseInstance(instance)
+
 	root, err := os.UserCacheDir()
 	m := &manager{dir: filepath.Join(root, "gomcp", "profiles")}
 	if err != nil || os.MkdirAll(m.dir, 0700) != nil {
@@ -356,7 +370,7 @@ func main() {
 			d.VSpacer{},
 		}},
 	}}
-	err = (d.MainWindow{AssignTo: &m.window, Title: "gomcp", Icon: icon, Size: d.Size{Width: 810, Height: 400}, MinSize: d.Size{Width: 710, Height: 390},
+	err = (d.MainWindow{AssignTo: &m.window, Title: "gomcp", Icon: icon, Visible: !startup, Size: d.Size{Width: 810, Height: 400}, MinSize: d.Size{Width: 710, Height: 390},
 		Layout: d.VBox{}, Children: []d.Widget{
 			d.TabWidget{Pages: []d.TabPage{profiles, {Title: "Log", Layout: d.VBox{}, Children: []d.Widget{d.TextEdit{AssignTo: &m.log, ReadOnly: true, VScroll: true}}}}},
 		},
@@ -374,6 +388,11 @@ func main() {
 		}
 		alert(m.window, "Cannot create system tray icon.")
 		return
+	}
+	if !startup {
+		if err := registerLoginStartup(); err != nil {
+			m.appendLog("Cannot register login startup: " + err.Error())
+		}
 	}
 	m.window.Closing().Attach(func(cancel *bool, _ walk.CloseReason) {
 		if !m.closing {
