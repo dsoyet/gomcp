@@ -193,6 +193,7 @@
 - 自定义规范与原有 MCP Instructions 均通过 Tunnel 正确传递。
 - 未配置操作规范时，原有工具及行为保持不变。
 - 可以通过 Scoop dev bucket 安装、升级及卸载 gomcp。
+- Scoop 安装后可以通过 gomcp 命令直接启动程序。
 - Scoop 升级后，原有 Profile 保持不变。
 
 ## 测试
@@ -240,6 +241,7 @@
 - 通过 dsoyet/dev 仓库中的 bucket/gomcp.json 提供 Scoop 分发。
 - Scoop Manifest 引用对应版本的 Release 文件及 SHA256 校验值。
 - 支持 Scoop 安装、升级、卸载及开始菜单快捷方式。
+- Scoop Manifest 同时提供命令行入口和开始菜单快捷方式，支持通过 gomcp 命令直接启动程序。
 - 安装及升级不修改用户现有 Profile。
 - 不打包实际 Profile、凭据及主机操作规范。
 - 不捆绑 Windows-MCP、Python、uv 或其他外部运行环境。
