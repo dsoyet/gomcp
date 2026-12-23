@@ -105,7 +105,7 @@ func watchTheme(f walk.Form, changed func()) {
 				v.SetTextColor(foreground())
 			case *walk.TabPage:
 				v.SetBackground(bg)
-			case *walk.LineEdit, *walk.TextEdit, *walk.ListBox:
+			case *walk.LineEdit, *walk.TextEdit, *walk.ListBox, *walk.CheckBox:
 				theme := "Explorer"
 				if dark {
 					theme = "DarkMode_Explorer"

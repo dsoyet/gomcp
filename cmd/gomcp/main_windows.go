@@ -16,6 +16,8 @@ import (
 )
 
 type manager struct {
+	auto                                         autoConnect
+	autoCheck                                    *walk.CheckBox
 	current                                      profile
 	tray                                         *walk.NotifyIcon
 	online                                       *walk.Icon
@@ -80,6 +82,8 @@ func (m *manager) selectProfile() {
 		}
 	}
 	m.current = p
+	m.autoCheck.SetEnabled(p.valid())
+	m.autoCheck.SetChecked(m.auto.matches(m.selected, p))
 	m.name.SetText(title)
 	m.url.SetText(p.Control.URL)
 	m.id.SetText(p.Control.ID)
@@ -145,6 +149,10 @@ func (m *manager) enable() {
 		alert(m.window, "The profile changed on disk. Review it before enabling.")
 		return
 	}
+	m.start(p)
+}
+
+func (m *manager) start(p profile) {
 	ctx, cancel := context.WithCancel(context.Background())
 	m.cancel = cancel
 	done := make(chan struct{})
@@ -224,6 +232,9 @@ func (m *manager) editor(edit bool) {
 			alert(dlg, invalid.Error())
 			return
 		}
+		if edit && !m.auto.matches(n, p) && !m.revokeAutoConnect(n) {
+			return
+		}
 		if err := save(filepath.Join(m.dir, n), p, edit); err != nil {
 			alert(dlg, "Cannot save profile. Check for duplicate names and folder permissions.")
 			return
@@ -296,6 +307,9 @@ func (m *manager) transfer(export bool) {
 	if replace && walk.MsgBox(m.window, "Confirm overwrite", "Replace the existing file?", walk.MsgBoxYesNo|walk.MsgBoxIconWarning|walk.MsgBoxDefButton2) != walk.DlgCmdYes {
 		return
 	}
+	if !export && !m.revokeAutoConnect(filepath.Base(dst)) {
+		return
+	}
 	if err = save(dst, p, replace); err != nil {
 		alert(m.window, "Cannot write profile.")
 		return
@@ -307,6 +321,9 @@ func (m *manager) transfer(export bool) {
 
 func (m *manager) deleteProfile() {
 	if walk.MsgBox(m.window, "Delete profile", "Delete "+m.selected+"?", walk.MsgBoxYesNo|walk.MsgBoxIconWarning|walk.MsgBoxDefButton2) != walk.DlgCmdYes {
+		return
+	}
+	if !m.revokeAutoConnect(m.selected) {
 		return
 	}
 	if os.Remove(m.path()) != nil {
@@ -365,12 +382,14 @@ func main() {
 					action(&m.toggle, "Enable", m.toggleTunnel),
 				}},
 				detail("Control plane", &m.url), detail("Tunnel ID", &m.id), detail("Runtime API Key", &m.key),
+				d.CheckBox{AssignTo: &m.autoCheck, Alignment: d.AlignHNearVCenter, Text: "Connect automatically on startup", OnClicked: m.toggleAutoConnect},
 			}},
 			d.GroupBox{Title: "MCP Server", Layout: d.VBox{}, Children: []d.Widget{detail("Command", &m.cmd)}},
 			d.VSpacer{},
 		}},
 	}}
-	err = (d.MainWindow{AssignTo: &m.window, Title: "gomcp", Icon: icon, Visible: !startup, Size: d.Size{Width: 810, Height: 400}, MinSize: d.Size{Width: 710, Height: 390},
+	// Keep the window hidden until Walk resumes layout and Show sets the DPI-scaled size.
+	err = (d.MainWindow{AssignTo: &m.window, Title: "gomcp", Icon: icon, Visible: false, Size: d.Size{Width: 810, Height: 400}, MinSize: d.Size{Width: 710, Height: 390},
 		Layout: d.VBox{}, Children: []d.Widget{
 			d.TabWidget{Pages: []d.TabPage{profiles, {Title: "Log", Layout: d.VBox{}, Children: []d.Widget{d.TextEdit{AssignTo: &m.log, ReadOnly: true, VScroll: true}}}}},
 		},
@@ -380,8 +399,11 @@ func main() {
 		return
 	}
 	watchTheme(m.window, func() { m.status.SetTextColor(stateColor(m.state)) })
-	m.refresh("")
 	m.appendLog("Tunnel manager started.")
+	if err := m.loadAutoConnect(); err != nil {
+		m.appendLog("Cannot read the automatic connection setting.")
+	}
+	m.refresh(m.auto.Name)
 	if err := m.installTray(); err != nil {
 		if m.tray != nil {
 			m.tray.Dispose()
@@ -407,6 +429,19 @@ func main() {
 			m.tray.Dispose()
 		}
 	})
+	if !startup {
+		m.window.Show()
+	}
+	if m.auto.Name != "" {
+		if m.auto.matches(m.selected, m.current) {
+			m.start(m.current)
+		} else {
+			m.appendLog("Automatic connection skipped. The profile is missing, invalid or changed.")
+			if err := m.setAutoConnect(autoConnect{}); err != nil {
+				m.appendLog("Cannot clear the automatic connection setting.")
+			}
+		}
+	}
 	m.window.Run()
 	if m.cancel != nil {
 		m.cancel()

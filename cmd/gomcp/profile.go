@@ -85,6 +85,10 @@ func save(path string, p profile, replace bool) error {
 	if err != nil {
 		return invalid
 	}
+	return writeFile(path, data, replace)
+}
+
+func writeFile(path string, data []byte, replace bool) error {
 	f, err := os.CreateTemp(filepath.Dir(path), ".gomcp-*")
 	if err != nil {
 		return err
