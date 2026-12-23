@@ -189,6 +189,11 @@
 - 停用 Profile 后不遗留外部子进程。
 - 日志正确反映实际连接状态，且不泄露凭据。
 - 正式构建运行时不显示控制台窗口。
+- Windows-MCP 能够通过配置加载自定义操作规范。
+- 自定义规范与原有 MCP Instructions 均通过 Tunnel 正确传递。
+- 未配置操作规范时，原有工具及行为保持不变。
+- 可以通过 Scoop dev bucket 安装、升级及卸载 gomcp。
+- Scoop 升级后，原有 Profile 保持不变。
 
 ## 测试
 
@@ -206,3 +211,35 @@
 - CS64.yaml 包含真实凭据，仅用于本地测试，
   必须排除在 Git 版本管理之外。
 - 不得在测试报告、终端输出或日志中泄露真实凭据。
+
+## Windows-MCP 集成
+
+- 使用 dsoyet/Windows-MCP 作为 Windows 桌面自动化后端。
+- Windows-MCP 支持通过 TOML 配置文件中的
+  `server.instructions_file` 指定自定义 Markdown 操作规范。
+- 相对路径以 TOML 配置文件所在目录为基准。
+- 启动时读取 UTF-8 操作规范，与原有 MCP Instructions 合并，
+  自定义规范置于原有 Instructions 之前。
+- 未配置操作规范时保持原有行为。
+- 已配置的规范文件不存在或无法读取时，启动失败并报告错误。
+- 操作规范通过标准 MCP Instructions 提供给客户端。
+- 操作规范在 MCP Server 启动时加载，不实现热更新。
+- 不同 Windows 主机可以维护独立的操作规范。
+- gomcp 通过现有 MCP Command 指定 Windows-MCP
+  的版本及配置文件，不增加专用 Profile 字段。
+- gomcp 不解析、不执行、不修改操作规范。
+- 实际主机配置及操作规范存放在 AppData，
+  不随 gomcp 发布。
+
+## 构建与发布
+
+- 使用 Taskfile 管理构建及打包任务。
+- 构建产物统一存放于 dist/。
+- 使用 Git Tag 和 GitHub Release 管理发布版本。
+- 发布 Windows AMD64 ZIP 软件包，包含 gomcp.exe 和 LICENSE。
+- 通过 dsoyet/dev 仓库中的 bucket/gomcp.json 提供 Scoop 分发。
+- Scoop Manifest 引用对应版本的 Release 文件及 SHA256 校验值。
+- 支持 Scoop 安装、升级、卸载及开始菜单快捷方式。
+- 安装及升级不修改用户现有 Profile。
+- 不打包实际 Profile、凭据及主机操作规范。
+- 不捆绑 Windows-MCP、Python、uv 或其他外部运行环境。
