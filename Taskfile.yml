@@ -1,5 +1,10 @@
 version: '3'
 
+env:
+  GOOS: windows
+  GOARCH: amd64
+  CGO_ENABLED: '0'
+
 tasks:
   default:
     cmds:
@@ -9,3 +14,10 @@ tasks:
     cmds:
       - go generate ./cmd/gomcp
       - go build -trimpath -ldflags '-H windowsgui -s -w' -o dist/gomcp.exe ./cmd/gomcp
+
+  package:
+    requires:
+      vars: [VERSION]
+    cmds:
+      - task: build
+      - tar.exe -a -cf "dist/gomcp-{{.VERSION}}-windows-amd64.zip" LICENSE -C dist gomcp.exe

@@ -5,16 +5,24 @@ import (
 	"encoding/json"
 	mock "github.com/openai/tunnel-client/testsupport/mocktunnelservice"
 	"os"
+	"strings"
 	"testing"
 	"time"
 )
+
+func windowsMCPCommand() string {
+	if cmd := os.Getenv("GOMCP_WINDOWS_MCP_COMMAND"); cmd != "" {
+		return cmd
+	}
+	return "uvx windows-mcp serve"
+}
 
 func TestWindowsMCP(t *testing.T) {
 	if os.Getenv("GOMCP_WINDOWS_MCP") != "1" {
 		t.Skip("requires uvx and Windows-MCP")
 	}
 	p := sample()
-	p.MCP.Commands = []command{{"main", "uvx windows-mcp serve"}}
+	p.MCP.Commands = []command{{"main", windowsMCPCommand()}}
 	received := make(chan bool, 1)
 	command := mock.CommandResponse{
 		Command: mock.NewCommand("list-test", json.RawMessage(`{"jsonrpc":"2.0","id":"1","method":"tools/list","params":{}}`), nil),
@@ -58,6 +66,19 @@ func TestWindowsMCP(t *testing.T) {
 			}
 		case <-ctx.Done():
 			t.Fatal("no MCP response")
+		}
+	}
+	if path := os.Getenv("GOMCP_EXPECT_INSTRUCTIONS"); path != "" {
+		data, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		prefix := strings.TrimSpace(strings.ReplaceAll(string(data), "\r\n", "\n"))
+		var init struct{ Result struct{ Instructions string } }
+		responses := cp.ReceivedResponses(mock.ResponseMatchAll)
+		if prefix == "" || len(responses) == 0 || json.Unmarshal(responses[0].JSONResponse, &init) != nil ||
+			!strings.HasPrefix(init.Result.Instructions, prefix+"\n\nUse Windows-MCP to see and operate") {
+			t.Error("missing custom or original Windows-MCP instructions")
 		}
 	}
 	cancel()

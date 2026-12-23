@@ -19,7 +19,7 @@ func TestLive(t *testing.T) {
 	p.MCP.Commands = nil
 	for i := range 3 {
 		if i == 2 {
-			p.MCP.Commands = []command{{"main", "uvx windows-mcp serve"}}
+			p.MCP.Commands = []command{{"main", windowsMCPCommand()}}
 		}
 		ctx, cancel := context.WithTimeout(t.Context(), 45*time.Second)
 		done := make(chan string, 1)
